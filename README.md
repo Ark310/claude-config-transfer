@@ -1,90 +1,98 @@
-# Claude Code — machine transfer bundle
+# Claude Config Transfer
 
-This folder replicates your Claude Code setup (settings, permissions, personal
-skills, and all plugins) onto another Windows machine. It does **not** copy your
-login, chat history, or any secrets — you sign in fresh and re-enter your token.
+> Move a whole Claude Code setup (settings, permission allow-list, personal skills and every installed plugin) to another Windows machine with two PowerShell scripts. It never copies credentials.
 
-Built from: `C:\Users\SourceUser\.claude`
-Target on new machine: `%USERPROFILE%\.claude` (auto-detected — e.g. `C:\Users\Administrator\.claude`)
+![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-5391FE?logo=powershell&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows-0078d6?logo=windows)
+![Claude Code](https://img.shields.io/badge/for-Claude%20Code-d97757?logo=anthropic)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-d97757?logo=anthropic)
 
----
+## Overview
 
-## What's included
+Rebuilding a tuned Claude Code environment by hand on a new machine (model and effort defaults, theme, a long permission allow-list, a dozen marketplace plugins, personal skills) takes a while and is easy to get wrong. Copying `~/.claude` wholesale is worse: it carries your OAuth token, chat history and hooks that point at apps the new machine doesn't have, and the plugin registry is full of absolute paths from the old home folder.
 
-| Item | Source | Notes |
-|------|--------|-------|
-| `payload\settings.json` | `~/.claude/settings.json` | model `opus[1m]`, effort `xhigh`, theme `dark-daltonized`, env flags, and the 14 enabled plugins. **Hooks removed** (they pointed at the "Claude Code Monitor" app) and **GitHub token blanked**. |
-| `payload\settings.local.json` | `~/.claude/settings.local.json` | permission allow-list |
-| `payload\skills\` | `~/.claude/skills/` | your personal skills: `coding-agent`, `real` |
-| `payload\plugins\` | `~/.claude/plugins/` | the `claude-plugins-official` marketplace + all installed plugin versions + the registry (`installed_plugins.json`, `known_marketplaces.json`). Absolute paths get rewritten on import. |
+This repo is the two-script answer. **Export** builds a sanitized `payload\` on the source machine. **Import** installs it on the target, backs up anything it replaces, and rewrites the old home path everywhere it appears.
 
-## What's deliberately EXCLUDED (and why)
+## Features
 
-- **`.credentials.json`** — your login token. Sign in on the new machine with `claude login`.
-- **GitHub personal access token** — a secret; not copied. You re-enter it (step 4 below).
-- **Monitor hooks** — every hook pointed at `AppData\Local\Programs\Claude Code Monitor`, a separate app that isn't on the new machine. Dropped per your choice. (Reinstall that app later and re-add hooks if you ever want it.)
-- **`.claude.json`, history.jsonl, projects\, sessions\, tasks\, caches, telemetry** — machine/account state and chat history. Config-only transfer.
+- **Secret-safe export**: removes the `hooks` block and blanks `GITHUB_PERSONAL_ACCESS_TOKEN`, `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` in `settings.json`. It never reads `.credentials.json`, `.claude.json`, history, projects, sessions or caches.
+- **Full plugin fidelity**: mirrors `plugins\` (marketplace clone, installed plugin cache, `installed_plugins.json`, `known_marketplaces.json`) and `skills\` with `robocopy /MIR`.
+- **Path rewriting**: swaps the source home for the target home in all three encodings that show up in JSON (`C:\…`, `C:\\…`, `C:/…`), first in the registry files and then in a sweep over every `plugins\**\*.json`.
+- **Non-destructive install**: each replaced item is moved aside as `*.bak-<yyyyMMdd-HHmmss>` before the new copy goes in.
+- **Double-click launcher**: `Import.cmd` runs the importer with `-ExecutionPolicy Bypass` for users who don't live in PowerShell.
+- **Testable**: `-NewHome`, `-Dest` and `-Yes` let you run the import against a scratch folder without touching a real profile.
 
----
+## Tech Stack
 
-## Prerequisites on the NEW machine
+| Piece | Technology |
+|-------|-----------|
+| Scripts | Windows PowerShell 5.1 (works on 7.x) |
+| Copying | `robocopy` (mirror / recursive, retry-limited) |
+| JSON | `ConvertFrom-Json` / `ConvertTo-Json`, UTF-8 without BOM so Node-based tooling can parse it |
 
-1. **Node.js** (LTS) — https://nodejs.org  (plugins/hooks use `node`).
-2. **Claude Code** — install however you did here, e.g.:
-   ```powershell
-   npm install -g @anthropic-ai/claude-code
-   ```
-   or the native installer. Verify: `claude --version`.
+## How it works
 
-You do **not** need Claude Code installed before running the import — but you do
-need it before step 2 of the next section.
-
----
-
-## How to transfer
-
-### On the NEW machine
-1. Copy this **entire `claude-transfer` folder** to the new machine (USB, network share, OneDrive — anywhere).
-2. Open the folder, then either:
-   - **double-click `Import.cmd`**, or
-   - run in PowerShell:
-     ```powershell
-     powershell -ExecutionPolicy Bypass -File .\Import-ClaudeConfig.ps1
-     ```
-   The script auto-detects the target home (`C:\Users\Administrator`), backs up
-   anything it replaces as `*.bak-<timestamp>`, installs the payload, and rewrites
-   the old `SourceUser` paths inside the plugin registry.
-3. `claude login` — sign in with your account.
-4. Put your **GitHub token** back:
-   open `%USERPROFILE%\.claude\settings.json` and set
-   `env.GITHUB_PERSONAL_ACCESS_TOKEN` to your token (generate a fresh one at
-   https://github.com/settings/tokens if you don't have it handy).
-5. Start `claude`. Run `/status` (model/theme/effort) and `/plugin` (14 plugins)
-   to confirm everything matches this machine.
-
-### (Optional) Refresh the bundle first, on THIS machine
-If your config changed and you want an up-to-date copy before transferring:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Export-ClaudeConfig.ps1
 ```
-This rebuilds `payload\` (re-sanitizing secrets and hooks automatically).
+SOURCE machine                                   TARGET machine
+~/.claude/settings.json ─┐                       ┌─► backup existing → *.bak-<stamp>
+~/.claude/settings.local ├─► Export-ClaudeConfig ─► payload\ ──(copy folder)──► Import-ClaudeConfig ─┤
+~/.claude/skills\        │    (drop hooks,                                     ├─► install settings, skills, plugins
+~/.claude/plugins\      ─┘     blank tokens)                                   └─► rewrite OldHome → %USERPROFILE%
+                                                                                     in plugins\**\*.json
+```
 
----
+## Getting Started
 
-## Verification checklist (new machine)
+```powershell
+git clone https://github.com/Ark310/claude-config-transfer.git
+cd claude-config-transfer
 
-- [ ] `claude --version` works
-- [ ] `claude login` succeeded
-- [ ] `/status` shows model `opus[1m]`, effort `xhigh`, theme `dark-daltonized`
-- [ ] `/plugin` lists all 14 plugins as enabled
-- [ ] `coding-agent` and `real` skills appear
-- [ ] GitHub token set (test a GitHub MCP action)
+# 1. On the SOURCE machine: build the payload\ folder (git-ignored)
+powershell -ExecutionPolicy Bypass -File .\Export-ClaudeConfig.ps1
 
-## Notes / gotchas
+# 2. Copy the whole folder to the TARGET machine, then either double-click Import.cmd or:
+powershell -ExecutionPolicy Bypass -File .\Import-ClaudeConfig.ps1 -OldHome "C:\Users\<source-user>"
 
-- **Close Claude Code (and the Monitor app) before importing** so no plugin files are locked.
-- If the new machine's user is **not** `Administrator`, the import still works — it
-  targets whatever `%USERPROFILE%` is, and rewrites paths accordingly. If your source
-  path differs from the default, pass it: `-OldHome "C:\Users\SomeOtherName"`.
-- `product-tracking-skills` is present in the plugin cache but was **disabled** on the
-  source (not in `enabledPlugins`), so it stays disabled here too — matching your setup.
+# 3. On the target
+claude login        # credentials are never transferred
+# re-enter env.GITHUB_PERSONAL_ACCESS_TOKEN in %USERPROFILE%\.claude\settings.json if you use the GitHub MCP
+```
+
+Dry run into a scratch folder:
+
+```powershell
+.\Import-ClaudeConfig.ps1 -OldHome "C:\Users\<source-user>" -NewHome "C:\Users\Test" -Dest "$env:TEMP\claude-import-test" -Yes
+```
+
+The full operator guide (what is included, what is excluded and why, the verification checklist and gotchas) is in [docs/TRANSFER-GUIDE.md](docs/TRANSFER-GUIDE.md). [examples/MANIFEST.example.txt](examples/MANIFEST.example.txt) shows the manifest of a real 14-plugin bundle.
+
+## Configuration
+
+| Parameter | Script | Default | Purpose |
+|-----------|--------|---------|---------|
+| `-OldHome` | Import | `C:\Users\SourceUser` | Source machine's home path baked into the bundle. **Pass your own.** |
+| `-NewHome` | Import | `%USERPROFILE%` | Target home used for path rewriting |
+| `-Dest` | Import | `<NewHome>\.claude` | Install directory (use a temp dir to test) |
+| `-Yes` | Import | off | Skip the confirmation prompt |
+
+## Project Journey
+
+- **2026-07-14**: written in about 10 minutes of file time (14:18 to 14:26) to move a Claude Code setup onto another Windows machine under a different user profile (e.g. `Administrator`). The export script came first, then the operator guide, then the importer with its path-rewrite sweep, and last the manifest of what the bundle held (14 enabled plugins, about 2,300 files / 36 MB).
+- The first design decision was to *exclude*, not copy: credentials, account state and Monitor-app hooks stay behind, and the GitHub token is re-entered by hand.
+- Early history was reconstructed from file modification times; the folder was never under git.
+- **Not shipped here:** the original `payload\` folder. It's a copy of third-party marketplace plugins and skills plus personal settings, so it's git-ignored, and you generate your own with the export script.
+
+## 🤖 Built with AI
+
+- Designed and written with **Claude Code** (Opus, 1M context) in **1 session from a single prompt** (*"help me transfer my settings for Claude from this machine to another … replicated exactly as is … settings, plugins, agents, skills"*), 14:05 to 14:26 on 2026-07-14. Packaged for this portfolio with Claude Code.
+- **4** source commits plus the portfolio-layer commit, all with a `Co-Authored-By: Claude` trailer.
+- Verified for this release: the importer was run against a synthetic payload into a scratch `-Dest` (backup created, registry and nested `plugin.json` paths rewritten), and the exporter against a fake `USERPROFILE` (hooks removed, token blanked, other env keys kept).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+## Author
+
+**Abdul Raqeeb Khatri** ([@Ark310](https://github.com/Ark310))

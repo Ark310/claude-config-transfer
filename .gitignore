@@ -1,0 +1,17 @@
+# The exported bundle: third-party plugins/skills plus your own settings. Never commit it.
+payload/
+
+# Backups created by the importer
+*.bak-*
+
+# Secrets / local state
+.credentials.json
+.env
+.env.*
+*.log
+settings.local.json
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
