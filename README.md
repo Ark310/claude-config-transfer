@@ -8,11 +8,29 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-d97757?logo=anthropic)
 
+<!-- showcase:banner:start -->
+> 🧭 Part of **Abdul Raqeeb Khatri's portfolio**: [📂 Hub](https://github.com/Ark310/portfolio) · [🌐 Site](https://ark310.github.io) · [💼 Experience](https://github.com/Ark310/experience)
+<!-- showcase:banner:end -->
+
 ## Overview
 
 Rebuilding a tuned Claude Code environment by hand on a new machine (model and effort defaults, theme, a long permission allow-list, a dozen marketplace plugins, personal skills) takes a while and is easy to get wrong. Copying `~/.claude` wholesale is worse: it carries your OAuth token, chat history and hooks that point at apps the new machine doesn't have, and the plugin registry is full of absolute paths from the old home folder.
 
 This repo is the two-script answer. **Export** builds a sanitized `payload\` on the source machine. **Import** installs it on the target, backs up anything it replaces, and rewrites the old home path everywhere it appears.
+
+<!-- showcase:why-impact:start -->
+## 💡 Why I Built It
+
+Rebuilding a tuned Claude Code environment by hand takes a while and is easy to get wrong, and copying the folder wholesale would carry OAuth tokens and broken absolute paths.
+
+## 📈 Impact
+
+- Two scripts move a full setup: 14 plugins, about 2,300 files.
+- Credentials and account state are deliberately excluded, and old home-folder paths are rewritten everywhere.
+- Backs up anything it replaces on the target machine.
+
+`~2,300 files moved` · `0 secrets copied`
+<!-- showcase:why-impact:end -->
 
 ## Features
 
@@ -92,6 +110,14 @@ The full operator guide (what is included, what is excluded and why, the verific
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+<!-- showcase:footer:start -->
+---
+
+<p align="center"><a href="https://github.com/Ark310/portfolio">← Back to the portfolio hub</a> · <a href="https://ark310.github.io">Interactive site</a> · <a href="https://github.com/Ark310/experience">Experience</a></p>
+
+**Related projects:** [Knowledge Base Assistant](https://github.com/Ark310/knowledge-base-assistant) · [BLNS: Sanctions Screening RAG](https://github.com/Ark310/blns-sanctions-screening-rag) · [Local LLM Setup](https://github.com/Ark310/local-llm-setup)
+<!-- showcase:footer:end -->
 
 ## Author
 
